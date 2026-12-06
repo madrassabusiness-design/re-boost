@@ -62,7 +62,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Liens des formations (Telegram, Google Drive) : réservés aux clients actifs,
+    // Liens des formations (Google Drive) : réservés aux clients actifs,
     // modifiables uniquement par l'administrateur
     match /training/{docId} {
       allow read: if isAdmin() || isMember();

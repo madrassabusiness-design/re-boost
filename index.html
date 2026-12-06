@@ -1763,7 +1763,7 @@
         .training-item h4 { font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; }
         .training-item p { color: var(--muted); font-size: .88rem; }
 
-        /* Fenêtre Formations : langue + canaux (Telegram, Google Drive) */
+        /* Fenêtre Formations : langue + dossier Google Drive */
         .training-modal { max-width: 520px; }
         .training-modal h2 { padding-right: 2.5rem; font-size: clamp(1.3rem, 5vw, 1.7rem); white-space: nowrap; }
         .training-modules { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.4rem; }
@@ -1796,10 +1796,8 @@
             transition: transform .3s var(--ease), border-color .3s, background .3s, box-shadow .3s;
         }
         .channel:not(.disabled):not(.is-loading):hover { transform: translateY(-3px); }
-        .channel.telegram:not(.disabled):hover { border-color: rgba(42,171,238,.7); background: rgba(42,171,238,.1); box-shadow: 0 14px 34px -14px rgba(42,171,238,.7); }
         .channel.drive:not(.disabled):hover { border-color: rgba(52,168,83,.7); background: rgba(52,168,83,.1); box-shadow: 0 14px 34px -14px rgba(52,168,83,.7); }
         .ch-icon { flex: 0 0 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-size: 1.5rem; color: #fff; }
-        .telegram .ch-icon { background: linear-gradient(135deg, #37bbfe, #1e96d1); }
         .drive .ch-icon { background: linear-gradient(135deg, #34a853, #188038); }
         .ch-text { display: grid; flex: 1; min-width: 0; }
         .ch-text strong { font-family: var(--font-display); font-size: 1.05rem; }
@@ -2422,11 +2420,6 @@
 
             <p class="training-label">Suivre la formation sur</p>
             <div class="channel-list">
-                <a class="channel telegram is-loading" id="channel-telegram" target="_blank" rel="noopener" aria-disabled="true">
-                    <span class="ch-icon"><i class="fab fa-telegram"></i></span>
-                    <span class="ch-text"><strong>Telegram</strong><small>Chargement…</small></span>
-                    <i class="fas fa-arrow-up-right-from-square ch-go"></i>
-                </a>
                 <a class="channel drive is-loading" id="channel-drive" target="_blank" rel="noopener" aria-disabled="true">
                     <span class="ch-icon"><i class="fab fa-google-drive"></i></span>
                     <span class="ch-text"><strong>Google Drive</strong><small>Chargement…</small></span>

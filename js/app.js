@@ -409,16 +409,16 @@ $('license-form').addEventListener('submit', async function (e) {
 });
 
 // =============================================================
-//  FORMATIONS : langue (Français / Lingala) + canaux (Telegram, Google Drive)
+//  FORMATIONS : langue (Français / Lingala) + dossier Google Drive
 //  Liens enregistrés par l'administrateur dans Firestore : training/links
-//  { fr: { telegram, drive }, ln: { telegram, drive } }
+//  { fr: { drive }, ln: { drive } }
 // =============================================================
 const LANG_KEY = 'reboost_lang';
 let trainingLinks = null;
 let trainingLang = (() => { try { return localStorage.getItem(LANG_KEY) || 'fr'; } catch (e) { return 'fr'; } })();
 
 function renderChannels(state) {
-    const channels = { telegram: $('channel-telegram'), drive: $('channel-drive') };
+    const channels = { drive: $('channel-drive') };
     for (const [name, el] of Object.entries(channels)) {
         const small = el.querySelector('small');
         el.classList.remove('is-loading', 'disabled');
@@ -435,7 +435,7 @@ function renderChannels(state) {
             if (url && /^https:\/\//i.test(url)) {
                 el.href = url;
                 el.removeAttribute('aria-disabled');
-                small.textContent = name === 'telegram' ? 'Rejoindre le canal' : 'Ouvrir le dossier';
+                small.textContent = 'Ouvrir le dossier';
             } else {
                 el.classList.add('disabled');
                 small.textContent = 'Bientôt disponible';

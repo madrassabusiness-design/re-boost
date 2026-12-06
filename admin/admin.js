@@ -338,9 +338,9 @@ $('pricing-form').addEventListener('submit', async e => {
 });
 
 // -------------------------------------------------------------
-//  Formations : liens Telegram / Google Drive par langue (training/links)
+//  Formations : lien Google Drive par langue (training/links)
 // -------------------------------------------------------------
-const TRAINING_FIELDS = [['fr', 'telegram'], ['fr', 'drive'], ['ln', 'telegram'], ['ln', 'drive']];
+const TRAINING_FIELDS = [['fr', 'drive'], ['ln', 'drive']];
 
 function refreshTestLinks() {
     TRAINING_FIELDS.forEach(([lang, channel]) => {

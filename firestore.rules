@@ -69,6 +69,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Prix de la formation (en FC), modifiable uniquement par l'administrateur.
+    // Le serveur de paiement le lit avec le compte de service.
+    match /settings/pricing {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['lifetime', 'updatedAt', 'updatedBy'])
+        && request.resource.data.lifetime is int
+        && request.resource.data.lifetime >= 100
+        && request.resource.data.lifetime <= 10000000
+        && request.resource.data.updatedAt == request.time;
+    }
+
     match /licenses/{key} {
       // L'administrateur peut tout faire
       allow read, write: if isAdmin();

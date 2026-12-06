@@ -13,7 +13,7 @@ $email  = strtolower(trim((string) ($in['email'] ?? '')));
 $phone  = preg_replace('/[\s.\-()]/', '', (string) ($in['phone'] ?? ''));
 $uid    = (string) ($in['uid'] ?? '');
 
-$plan = plans()[$planId] ?? null;
+$plan = plans(true)[$planId] ?? null; // prix à jour (modifiable dans l'admin)
 if ($plan === null)                                         fail('Formule inconnue.');
 if ($name === '' || mb_strlen($name) > 100)                 fail('Indiquez votre nom complet.');
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 200) fail('Adresse email invalide.');

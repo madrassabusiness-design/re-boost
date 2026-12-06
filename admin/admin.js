@@ -258,7 +258,7 @@ function render() {
 // -------------------------------------------------------------
 //  Navigation
 // -------------------------------------------------------------
-const TITLES = { overview: "Vue d'ensemble", orders: 'Paiements', licenses: 'Licences', new: 'Nouvelle licence', training: 'Formations' };
+const TITLES = { overview: "Vue d'ensemble", orders: 'Paiements', licenses: 'Licences', new: 'Nouvelle licence', training: 'Formations', pricing: 'Prix' };
 
 function showView(view) {
     state.view = view;
@@ -267,8 +267,75 @@ function showView(view) {
     $('view-title').textContent = TITLES[view];
     $('search-box').style.visibility = (view === 'licenses' || view === 'orders') ? 'visible' : 'hidden';
     if (view === 'training') loadTrainingLinks();
+    if (view === 'pricing') loadPricing();
     render();
 }
+
+// -------------------------------------------------------------
+//  Prix de la formation (settings/pricing, en FC)
+//  Lu par le serveur de paiement ; sans prix enregistré, le site
+//  utilise le prix par défaut de api/settings.php.
+// -------------------------------------------------------------
+const PRICE_MIN = 100;
+const PRICE_MAX = 10000000;
+
+function parsePrice(text) {
+    const digits = String(text).replace(/[\s  .,]/g, '').replace(/FC$/i, '');
+    return /^\d+$/.test(digits) ? Number(digits) : NaN;
+}
+
+function showCurrentPrice(data) {
+    const el = $('price-current');
+    if (data && Number.isInteger(data.lifetime)) {
+        el.innerHTML = `Prix actuel : <strong>${escapeHtml(fmtMoney(data.lifetime, 'CDF'))}</strong>`
+            + (data.updatedAt ? ` · modifié le ${escapeHtml(fmtDate(data.updatedAt, true))}` : '')
+            + (data.updatedBy ? ` par ${escapeHtml(data.updatedBy)}` : '');
+    } else {
+        el.textContent = "Aucun prix enregistré ici : le site utilise le prix par défaut du serveur.";
+    }
+}
+
+async function loadPricing() {
+    try {
+        const snap = await getDoc(doc(db, 'settings', 'pricing'));
+        const data = snap.exists() ? snap.data() : null;
+        $('price-lifetime').value = data && Number.isInteger(data.lifetime)
+            ? new Intl.NumberFormat('fr-FR').format(data.lifetime)
+            : '';
+        showCurrentPrice(data);
+    } catch (err) {
+        $('price-current').textContent = '';
+        toast(authError(err), 'error');
+    }
+}
+
+$('pricing-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('pricing-save');
+    const input = $('price-lifetime');
+    const price = parsePrice(input.value);
+
+    if (!Number.isInteger(price) || price < PRICE_MIN || price > PRICE_MAX) {
+        input.focus();
+        return toast(`Indiquez un prix entre ${fmtMoney(PRICE_MIN, 'CDF')} et ${fmtMoney(PRICE_MAX, 'CDF')}.`, 'error');
+    }
+    if (!confirm(`Nouveau prix de la formation : ${fmtMoney(price, 'CDF')}\n\nIl s'appliquera sur le site et aux prochains paiements. Confirmer ?`)) return;
+
+    setLoading(btn, true);
+    try {
+        await setDoc(doc(db, 'settings', 'pricing'), {
+            lifetime: price,
+            updatedAt: serverTimestamp(),
+            updatedBy: auth.currentUser.email || ''
+        });
+        toast(`Prix enregistré : ${fmtMoney(price, 'CDF')}.`);
+        await loadPricing();
+    } catch (err) {
+        toast(authError(err), 'error');
+    } finally {
+        setLoading(btn, false);
+    }
+});
 
 // -------------------------------------------------------------
 //  Formations : liens Telegram / Google Drive par langue (training/links)

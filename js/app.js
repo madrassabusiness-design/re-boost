@@ -500,6 +500,8 @@ async function loadPlans() {
         });
     } catch (err) {
         console.warn('[RE-BOOST] Prix indisponibles :', err.message);
+    } finally {
+        document.querySelectorAll('[data-price]').forEach(el => el.classList.remove('is-loading'));
     }
 }
 

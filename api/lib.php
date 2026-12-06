@@ -324,9 +324,49 @@ function saspay_signature_valid(string $rawBody, string $timestamp, string $sign
 // -------------------------------------------------------------
 //  Commandes et licences
 // -------------------------------------------------------------
-function plans(): array
+// Formules vendues. Le prix modifié dans l'application admin (Firestore settings/pricing)
+// remplace celui de settings.php, qui reste le prix par défaut.
+// $fresh = true : relit le prix dans Firestore (au moment de créer un paiement).
+function plans(bool $fresh = false): array
 {
-    return cfg()['plans'];
+    $plans = cfg()['plans'];
+    foreach (price_overrides($fresh) as $id => $price) {
+        if (isset($plans[$id])) {
+            $plans[$id]['price'] = $price;
+        }
+    }
+    return $plans;
+}
+
+const PRICING_CACHE_SECONDS = 60;
+
+// Prix définis dans l'admin, ex. ['lifetime' => '30000.00'] (vide si aucun).
+// Gardés en cache 60 s ; si Firestore ne répond pas, on garde les derniers prix connus.
+function price_overrides(bool $fresh = false): array
+{
+    $cacheFile = storage_path('pricing.json');
+    $cached = is_file($cacheFile) ? json_decode((string) file_get_contents($cacheFile), true) : null;
+    $cachedPrices = is_array($cached['prices'] ?? null) ? $cached['prices'] : [];
+    if (!$fresh && is_array($cached) && ($cached['fetched_at'] ?? 0) > time() - PRICING_CACHE_SECONDS) {
+        return $cachedPrices;
+    }
+
+    try {
+        $doc = fs_get('settings/pricing') ?? [];
+        $prices = [];
+        foreach (array_keys(cfg()['plans']) as $id) {
+            $value = $doc[$id] ?? null;
+            if ((is_int($value) || is_float($value)) && $value > 0) {
+                $prices[$id] = money($value);
+            }
+        }
+    } catch (Throwable $e) {
+        log_error($e);
+        $prices = $cachedPrices; // nouvel essai après 60 s
+    }
+
+    file_put_contents($cacheFile, json_encode(['fetched_at' => time(), 'prices' => $prices]), LOCK_EX);
+    return $prices;
 }
 
 function money(string|float|int $amount): string

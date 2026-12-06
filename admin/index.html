@@ -274,6 +274,12 @@
         .training-note { margin-top: 1rem; font-size: .82rem; color: var(--muted); }
         @media (max-width: 900px) { .training-grid { grid-template-columns: 1fr; } }
 
+        /* Prix */
+        .input.with-suffix input { padding-right: 3.2rem; font-family: var(--font-mono); font-size: 1.05rem; }
+        .input .suffix { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; pointer-events: none; }
+        .price-current { margin: -.3rem 0 1.2rem; font-size: .85rem; color: var(--muted); }
+        .price-current strong { color: var(--text-2); }
+
         /* Bandeau « Nouvelle version disponible » */
         .update-banner {
             position: fixed; left: 50%; bottom: 1.2rem; z-index: 200;
@@ -363,6 +369,7 @@
                 <button data-view="licenses"><i class="fas fa-key"></i> Licences</button>
                 <button data-view="new"><i class="fas fa-wand-magic-sparkles"></i> Nouvelle licence</button>
                 <button data-view="training"><i class="fas fa-graduation-cap"></i> Formations</button>
+                <button data-view="pricing"><i class="fas fa-tag"></i> Prix</button>
             </nav>
             <div class="sidebar-foot">
                 <button type="button" class="btn btn-ghost btn-sm btn-block install-btn" hidden style="margin-bottom:.6rem"><i class="fas fa-download"></i> Installer l'application</button>
@@ -469,6 +476,28 @@
                             <button type="submit" class="btn btn-primary" id="training-save"><i class="fas fa-floppy-disk"></i> Enregistrer</button>
                             <p class="training-note">Ces liens ne sont visibles que par les clients avec une licence active. Un lien vide affiche « Bientôt disponible ».</p>
                         </form>
+                    </div>
+                </section>
+
+                <!-- Prix de la formation (Firestore settings/pricing) -->
+                <section class="view" id="view-pricing" hidden>
+                    <div class="new-grid">
+                        <div class="panel">
+                            <div class="panel-head"><h2><i class="fas fa-tag"></i> Prix de la formation</h2></div>
+                            <form class="form-body" id="pricing-form" novalidate>
+                                <div class="field">
+                                    <label for="price-lifetime">Formation RE-BOOST — accès à vie (en francs congolais)</label>
+                                    <div class="input with-suffix"><i class="fas fa-coins"></i><input type="text" id="price-lifetime" inputmode="numeric" autocomplete="off" placeholder="25 000"><span class="suffix">FC</span></div>
+                                </div>
+                                <p class="price-current" id="price-current">Chargement du prix…</p>
+                                <button type="submit" class="btn btn-primary btn-block" id="pricing-save"><i class="fas fa-floppy-disk"></i> Enregistrer le prix</button>
+                            </form>
+                        </div>
+                        <div class="hint">
+                            <strong>Comment ça marche</strong><br>
+                            Le nouveau prix s'affiche sur le site et s'applique aux paiements SasPay en moins d'une minute.
+                            Les paiements déjà commencés gardent le prix du moment où le client a cliqué sur « Acheter ».
+                        </div>
                     </div>
                 </section>
 

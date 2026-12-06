@@ -1169,6 +1169,10 @@
             line-height: 1;
         }
         .offer-price span { background: linear-gradient(120deg, #ffe08a, #ffb020 40%, #ff7a1a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        /* Prix masqué le temps de lire le prix à jour sur le serveur (affiché quoi qu'il arrive après 4 s) */
+        .offer-price span { transition: opacity .4s; }
+        .offer-price span.is-loading { opacity: 0; animation: priceFallback 0s 4s forwards; }
+        @keyframes priceFallback { to { opacity: 1; } }
         .offer-note { color: var(--muted); font-size: .92rem; }
         .offer-side { display: flex; flex-direction: column; justify-content: center; gap: 1.6rem; padding: clamp(2rem, 4vw, 2.8rem); }
         .offer-side .plan-features { margin: 0; flex: 0; }
@@ -2204,7 +2208,7 @@
                         <div class="plan-icon gold"><i class="fas fa-infinity"></i></div>
                         <h3>Formation RE-BOOST</h3>
                         <p class="plan-duration">Boostage des réseaux sociaux — accès à vie</p>
-                        <div class="offer-price"><span data-price="lifetime">25 000 FC</span></div>
+                        <div class="offer-price"><span data-price="lifetime" class="is-loading">25 000 FC</span></div>
                     </div>
                     <div class="offer-side">
                         <ul class="plan-features">

@@ -1438,6 +1438,7 @@
             text-underline-offset: 3px;
         }
         .legal-link:hover { color: var(--text-2); }
+        .company-mention { margin-top: .3rem; text-align: center; font-size: .78rem; color: var(--muted); letter-spacing: .02em; }
         .legal-modal { max-width: 640px; text-align: left; }
         .legal-modal h2 { font-family: var(--font-display); font-size: 1.5rem; margin-bottom: .2rem; padding-right: 2.5rem; }
         .legal-updated { font-size: .78rem; color: var(--muted); margin-bottom: 1.2rem; }
@@ -1958,6 +1959,7 @@
         .action-card { text-align: left; display: flex; flex-direction: column; }
         .action-card p { margin-bottom: 1.6rem; flex: 1; }
         .action-card .btn { align-self: flex-start; }
+        .action-card[hidden] { display: none; }
 
         /* =========================================================
            13. RESPONSIVE
@@ -2165,6 +2167,7 @@
                         <p class="switch-note">Déjà inscrit ? <button type="button" class="link-btn" data-switch="login">Se connecter</button></p>
                     </form>
                     <button type="button" class="legal-link" data-open-legal>Mentions légales</button>
+                    <p class="company-mention">RE-BOOST · Madrassa Business Technology</p>
                 </div>
             </section>
         </div>
@@ -2226,6 +2229,7 @@
 
                 <button type="button" class="link-btn key-link" id="open-license"><i class="fas fa-key"></i> J'ai déjà une clé</button>
                 <button type="button" class="legal-link" data-open-legal>Mentions légales</button>
+                <p class="company-mention">RE-BOOST · Madrassa Business Technology</p>
             </div>
         </main>
 
@@ -2300,6 +2304,14 @@
                         <p>Augmentez votre visibilité sur les réseaux sociaux</p>
                         <a href="https://clic-booster.com" target="_blank" rel="noopener" class="btn btn-success">BOOSTER MES RÉSEAUX <i class="fas fa-arrow-right"></i></a>
                     </div>
+
+                    <!-- Facture (achats en ligne uniquement) -->
+                    <div class="action-card glass spotlight" id="documents-card" data-tilt hidden>
+                        <div class="action-icon"><i class="fas fa-file-invoice"></i></div>
+                        <h3>Ma facture</h3>
+                        <p>La facture de votre achat, également envoyée par email.</p>
+                        <a id="doc-invoice" class="btn btn-secondary" download>TÉLÉCHARGER MA FACTURE <i class="fas fa-download"></i></a>
+                    </div>
                 </div>
             </div>
         </main>
@@ -2314,7 +2326,7 @@
                 <div class="footer-content">
                     <div class="footer-brand">
                         <img src="Images/Logo reboost.jpg" alt="">
-                        <p>&copy; <span class="year">2025</span> RE-BOOST. Tous droits réservés.</p>
+                        <p>&copy; <span class="year">2025</span> RE-BOOST — Madrassa Business Technology. Tous droits réservés.</p>
                     </div>
                     <div class="footer-links">
                         <a href="#" id="mentions-legales-dashboard" data-open-legal>Mentions légales</a>
@@ -2348,8 +2360,8 @@
             <p class="legal-updated">Dernière mise à jour : novembre 2026</p>
 
             <h3>1. Éditeur du site</h3>
-            <p>Le site et l'application <strong>RE-BOOST</strong> proposent une formation en boostage des réseaux sociaux.</p>
-            <p>Responsable de la publication : Trésor Masamuna<br>
+            <p>Le site et l'application <strong>RE-BOOST</strong> sont édités par <strong>Madrassa Business Technology</strong> et proposent une formation en boostage des réseaux sociaux.</p>
+            <p>Responsable de la publication : Ingénieur Trésor Masamuna<br>
                Email : <a href="mailto:masamunatresor6@gmail.com">masamunatresor6@gmail.com</a><br>
                Téléphone / WhatsApp : +243 89 66 39 509<br>
                République démocratique du Congo</p>
@@ -2754,6 +2766,13 @@
             document.getElementById('license-key-display').textContent = session.licenseKey || '';
             document.getElementById('license-type-display').textContent = typeNames[session.licenseType] || session.licenseType || 'Standard';
             document.getElementById('license-expiry').textContent = session.licenseExpiry || 'À vie';
+
+            // Facture : seulement pour un achat en ligne (licence liée à une commande)
+            const orderId = /^[A-Za-z0-9]{20}$/.test(session.orderId || '') ? session.orderId : null;
+            document.getElementById('documents-card').hidden = !orderId;
+            if (orderId) {
+                document.getElementById('doc-invoice').href = `api/document.php?order=${orderId}&doc=facture`;
+            }
         }
 
         // --- Notifications animées (toasts) ---

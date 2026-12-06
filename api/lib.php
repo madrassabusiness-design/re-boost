@@ -442,7 +442,7 @@ function finalize_order(string $orderId): ?array
             : null;
         $key = license_key_for_order($orderId);
 
-        fs_create('licenses', $key, [
+        $created = fs_create('licenses', $key, [
             'key'          => $key,
             'clientEmail'  => $order['customerEmail'],
             'clientName'   => $order['customerName'],
@@ -470,6 +470,13 @@ function finalize_order(string $orderId): ?array
             'licenseKey'    => $key,
             'transactionId' => is_scalar($session['transaction'] ?? null) ? (string) $session['transaction'] : null,
         ]);
+
+        // Facture par email, une seule fois (au premier appel qui crée la licence)
+        if ($created) {
+            require_once __DIR__ . '/order-mail.php';
+            $paidOrder = fs_get('orders/' . $orderId);
+            if ($paidOrder !== null) send_order_documents($paidOrder);
+        }
     } elseif ($status === 'EXPIRED' || $status === 'CANCELLED') {
         fs_update('orders/' . $orderId, ['status' => strtolower($status)]);
     }

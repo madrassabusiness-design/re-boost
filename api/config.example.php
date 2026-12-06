@@ -27,6 +27,20 @@ return [
         'token_url'            => 'https://oauth2.googleapis.com/token',
     ],
 
+    // --- Email au client (facture PDF) via Gmail -------------------
+    // password : « mot de passe d'application » Google (16 lettres), PAS le mot de passe
+    // du compte. À créer sur https://myaccount.google.com/apppasswords (validation en
+    // 2 étapes activée). Laisser tel quel pour désactiver l'envoi d'emails.
+    'mail' => [
+        'smtp_host' => 'smtp.gmail.com',
+        'smtp_port' => 465,
+        'username'  => 'votre.adresse@gmail.com',
+        'password'  => 'MOT_DE_PASSE_APPLICATION',
+        'from_name' => 'Madrassa Business Technology',
+        'reply_to'  => '',   // facultatif : adresse qui reçoit les réponses des clients
+        'bcc'       => '',   // facultatif : recevoir une copie de chaque email envoyé
+    ],
+
     // Secret servant à fabriquer les clés de licence (longue chaîne aléatoire)
     'license_secret' => 'REMPLACEZ_PAR_UNE_LONGUE_CHAINE_ALEATOIRE',
 

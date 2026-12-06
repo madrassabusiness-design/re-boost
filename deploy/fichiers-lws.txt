@@ -17,4 +17,10 @@ api/plans.php
 api/create-checkout.php
 api/order-status.php
 api/saspay-webhook.php
+api/document.php
+api/pdf.php
+api/invoice.php
+api/mailer.php
+api/order-mail.php
+api/documents/
 api/private/.htaccess

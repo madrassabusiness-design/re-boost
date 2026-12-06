@@ -171,7 +171,8 @@ function sessionFromLicense(key, license, user) {
         userEmail: user.email,
         licenseKey: key,
         licenseType: license.type,
-        licenseExpiry: formatDate(license.expiresAt)
+        licenseExpiry: formatDate(license.expiresAt),
+        orderId: license.orderId || null // achat en ligne : facture téléchargeable
     };
 }
 
@@ -554,7 +555,11 @@ function renderPayment(state, data = {}) {
                 <button type="button" class="btn btn-secondary btn-small" id="pay-copy"><i class="fas fa-copy"></i></button>
             </div>
             <p class="pay-hint">Votre accès est lié à votre compte : connectez-vous sur n'importe quel appareil pour le retrouver.</p>
+            <p class="pay-hint">Votre facture vous est aussi envoyée par email.</p>
             <div class="pay-actions">
+                ${validOrderId(data.orderId) ? `
+                <a class="btn btn-secondary btn-block" href="${API}/document.php?order=${data.orderId}&doc=facture" download><i class="fas fa-download"></i> Télécharger la facture</a>
+` : ''}
                 <button type="button" class="btn btn-success btn-block" id="pay-go">${data.linked ? 'Accéder à mon tableau de bord' : 'Activer ma licence'} <i class="fas fa-arrow-right"></i></button>
             </div>`,
         waiting: `

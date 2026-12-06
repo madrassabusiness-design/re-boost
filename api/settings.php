@@ -15,4 +15,18 @@ return [
     'plans' => [
         'lifetime' => ['name' => 'Formation boostage réseaux sociaux — accès à vie', 'months' => 0, 'price' => '25000.00'],
     ],
+
+    // Vendeur : affiché sur la facture PDF et dans l'email de confirmation
+    'seller' => [
+        'name'    => 'Madrassa Business Technology',
+        'tagline' => 'Formation Professionnelle Bilingue • Français & Lingala',
+        'trainer' => 'Ingénieur Trésor MASAMUNA',
+        'email'   => 'masamunatresor6@gmail.com',
+        'phone'   => '+243 89 66 39 509',
+        'country' => 'République démocratique du Congo',
+        'website' => 'reboost-compte.assimmo.org',
+        // Numéros officiels à ajouter sur la facture, par exemple :
+        // 'RCCM' => 'CD/KNG/RCCM/…', 'Id. Nat.' => '…', 'N° Impôt' => '…'
+        'legal_ids' => [],
+    ],
 ];

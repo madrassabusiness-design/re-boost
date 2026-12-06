@@ -5,6 +5,6 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
-<FilesMatch "^(plans|create-checkout|order-status|saspay-webhook)\.php$">
+<FilesMatch "^(plans|create-checkout|order-status|saspay-webhook|document)\.php$">
     Require all granted
 </FilesMatch>

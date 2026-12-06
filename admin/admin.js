@@ -194,11 +194,19 @@ function orderRows(list, compact = false) {
             <td>${escapeHtml(o.customerName)}<small>${escapeHtml(o.customerEmail)}${o.customerPhone ? ' · ' + escapeHtml(o.customerPhone) : ''}</small></td>
             <td>${escapeHtml(o.planName || o.plan)}</td>
             <td class="num">${fmtMoney(o.amount, o.currency)}</td>
-            <td>${pill}${o.note ? `<small>${escapeHtml(o.note)}</small>` : ''}</td>
+            <td>${pill}${o.note ? `<small>${escapeHtml(o.note)}</small>` : ''}${emailInfo(o)}</td>
             <td class="mono">${o.licenseKey ? escapeHtml(o.licenseKey) : '—'}</td>
             <td><div class="actions">${o.licenseKey ? `<button class="icon-btn" title="Copier la clé" data-action="copy" data-key="${escapeHtml(o.licenseKey)}"><i class="fas fa-copy"></i></button>` : ''}</div></td>
         </tr>`;
     }).join('');
+}
+
+// Email avec la facture envoyé au client après le paiement
+function emailInfo(o) {
+    if (o.status !== 'paid' || !o.emailStatus) return '';
+    if (o.emailStatus === 'sent') return `<small>Facture envoyée par email (${fmtDate(o.emailSentAt, true)})</small>`;
+    if (o.emailStatus === 'disabled') return '<small>Email non envoyé : envoi non configuré</small>';
+    return `<small style="color:var(--error)">Email non envoyé${o.emailError ? ' : ' + escapeHtml(o.emailError) : ''}</small>`;
 }
 
 function table(head, rows, cols, emptyText) {

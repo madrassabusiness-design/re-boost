@@ -1266,56 +1266,10 @@
             min-height: 100vh;
             min-height: 100dvh;
             display: grid;
-            grid-template-columns: 1.05fr .95fr;
         }
-        .auth-brand {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            gap: 2.5rem;
-            padding: clamp(1.5rem, 4vw, 3rem) clamp(1.5rem, 5vw, 4.5rem);
-            overflow: hidden;
-            border-right: 1px solid var(--border);
-            background:
-                radial-gradient(80% 60% at 0% 0%, rgba(31,91,255,.22), transparent 60%),
-                radial-gradient(60% 50% at 100% 100%, rgba(255,106,26,.14), transparent 60%);
-        }
-        .auth-brand-body { position: relative; z-index: 1; margin: auto 0; max-width: 520px; }
-        .auth-headline {
-            margin: 1.3rem 0 1rem;
-            font-family: var(--font-display);
-            font-size: clamp(2.3rem, 4.6vw, 3.8rem);
-            font-weight: 700;
-            line-height: 1.02;
-            letter-spacing: -.045em;
-        }
-        .auth-lead { color: var(--muted); font-size: 1.05rem; line-height: 1.7; margin-bottom: 1.8rem; }
-        .auth-perks { list-style: none; display: grid; gap: .85rem; }
-        .auth-perks li { display: flex; align-items: center; gap: .85rem; color: var(--text-2); font-size: .98rem; }
-        .auth-perks li span {
-            flex: 0 0 38px; height: 38px; border-radius: 11px;
-            display: grid; place-items: center;
-            color: var(--cyan);
-            background: rgba(31,123,255,.12);
-            border: 1px solid var(--border-strong);
-        }
-        .auth-perks li:nth-child(2) span { color: var(--amber); background: rgba(255,176,32,.1); }
-        .auth-perks li:nth-child(3) span { color: var(--success); background: rgba(62,230,168,.1); }
 
-        .auth-visual { position: absolute; right: -90px; bottom: -90px; width: 380px; height: 380px; pointer-events: none; opacity: .9; }
-        .auth-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(90,150,255,.18); }
-        .auth-ring.r2 { inset: 18%; border-color: rgba(255,122,26,.22); }
-        .auth-ring::before { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--cyan); animation: spinRing 8s linear infinite; }
-        .auth-ring.r2::before { border-top-color: transparent; border-bottom-color: var(--orange); animation-duration: 6s; animation-direction: reverse; }
-        .auth-logo-card {
-            position: absolute; inset: 34%;
-            border-radius: 26px; background: #fff; padding: 7%;
-            box-shadow: 0 0 0 1px rgba(255,255,255,.4), 0 0 70px rgba(31,123,255,.45);
-            animation: coreFloat 6s ease-in-out infinite;
-        }
-        .auth-logo-card img { width: 100%; height: 100%; object-fit: contain; }
-
-        .auth-side { display: grid; place-items: center; padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem); }
+        /* Ordinateur, tablette et téléphone : la carte de connexion s'affiche seule, au centre */
+        .auth-side { display: grid; place-items: center; align-content: center; min-height: 100vh; min-height: 100dvh; padding: 3.8rem 1rem 5.5rem; }
         .auth-card-wrap { width: 100%; max-width: 460px; }
         .auth-card-wrap .auth-form { padding: clamp(1.5rem, 4vw, 2.2rem); }
         .auth-card-wrap .auth-form h3 i { color: var(--amber); }
@@ -1351,13 +1305,6 @@
 
         input[readonly] { opacity: .75; cursor: not-allowed; }
         .header-actions .user-chip { padding-right: .8rem; }
-
-        /* Mobile / tablette : la carte de connexion s'affiche directement */
-        @media (max-width: 980px) {
-            .auth-screen { grid-template-columns: 1fr; }
-            .auth-brand { display: none; }
-            .auth-side { align-content: center; min-height: 100vh; min-height: 100dvh; padding: 3.8rem 1rem 5.5rem; }
-        }
 
         /* Achat / activation : une seule colonne centrée */
         .auth-grid.single { grid-template-columns: minmax(0, 520px); justify-content: center; }
@@ -2063,24 +2010,6 @@
     <!-- ===================== CONNEXION / INSCRIPTION ===================== -->
     <div id="auth-page" class="page active">
         <div class="auth-screen">
-            <section class="auth-brand">
-                <div class="logo">
-                    <img src="Images/Logo reboost.jpg" alt="RE-BOOST Logo" class="logo-img">
-                    <h1 data-scramble>REBOOST</h1>
-                </div>
-
-                <div class="auth-brand-body">
-                    <span class="eyebrow hero-anim" style="--d:.3s"><span class="tag">FORMATION</span> Boostage des réseaux sociaux</span>
-                    <h2 class="auth-headline hero-anim" style="--d:.45s">Propulsez votre <span class="grad-text">influence</span> digitale</h2>
-                </div>
-
-                <div class="auth-visual" aria-hidden="true">
-                    <div class="auth-ring r1"></div>
-                    <div class="auth-ring r2"></div>
-                    <div class="auth-logo-card"><img src="Images/Logo reboost.jpg" alt=""></div>
-                </div>
-            </section>
-
             <section class="auth-side">
                 <button type="button" class="update-check-btn update-fab" title="Mettre à jour l'application" aria-label="Mettre à jour l'application"><i class="fas fa-arrows-rotate"></i></button>
                 <div class="auth-panel auth-card-wrap hero-anim" style="--d:.5s">

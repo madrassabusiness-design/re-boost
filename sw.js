@@ -7,7 +7,7 @@
 //  - l'API de paiement et les services externes ne sont jamais mis en cache.
 // =============================================================
 
-const CACHE = 'reboost-v1';
+const CACHE = 'reboost-v2';
 const OFFLINE_FILES = ['./', 'index.html', 'Images/icon-192.png'];
 
 self.addEventListener('install', event => {
@@ -29,6 +29,8 @@ self.addEventListener('fetch', event => {
 
     // Paiement, API, Firebase, polices… : toujours en direct
     if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/')) return;
+    // Vidéos (tuto) : lues en streaming par morceaux, jamais mises en cache
+    if (request.headers.has('range') || /\.mp4$/i.test(url.pathname)) return;
 
     event.respondWith((async () => {
         try {

@@ -24,6 +24,7 @@ on:
       - 'manifest.webmanifest'
       - 'sw.js'
       - 'Images/**'
+      - 'tutoriel/**'
       - 'js/**'
       - 'api/**'
       - 'deploy/fichiers-lws.txt'

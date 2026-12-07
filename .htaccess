@@ -22,6 +22,7 @@ RedirectMatch 404 ^/(admin|desktop|deploy|\.git|\.github)(/|$)
 
 # --- Application installable ---------------------------------
 AddType application/manifest+json .webmanifest
+AddType video/mp4 .mp4
 
 # --- Compression (pages plus rapides) -------------------------
 <IfModule mod_deflate.c>
@@ -42,6 +43,7 @@ AddType application/manifest+json .webmanifest
     ExpiresByType image/jpeg "access plus 30 days"
     ExpiresByType image/png "access plus 30 days"
     ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType video/mp4 "access plus 7 days"
 </IfModule>
 <IfModule mod_headers.c>
     <FilesMatch "\.(html|js|css|webmanifest)$">

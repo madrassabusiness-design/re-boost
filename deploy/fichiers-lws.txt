@@ -7,6 +7,7 @@ index.html
 manifest.webmanifest
 sw.js
 Images/
+tutoriel/
 js/app.js
 js/firebase-config.js
 api/.htaccess

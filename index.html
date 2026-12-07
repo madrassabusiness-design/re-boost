@@ -1425,6 +1425,45 @@
         .install-btn[hidden] { display: none !important; }
         .install-btn i { animation: installNudge 2.6s ease-in-out infinite; }
         @keyframes installNudge { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(3px); } 90% { transform: translateY(-1px); } }
+        /* Tuto vidéo */
+        .tuto-fab {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            z-index: 5;
+            height: 42px;
+            padding: 0 1rem;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: .5rem;
+            font: 600 .9rem var(--font-display);
+            color: #fff;
+            background: var(--grad-orange);
+            border: 1px solid rgba(255,255,255,.18);
+            box-shadow: 0 8px 24px rgba(255,90,40,.35);
+            cursor: pointer;
+            transition: transform .3s var(--ease), box-shadow .3s;
+        }
+        .tuto-fab:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(255,90,40,.5); }
+        .tuto-fab i { font-size: 1.05rem; }
+        @media (max-width: 640px) { .tuto-fab { top: .6rem; left: .6rem; height: 38px; padding: 0 .85rem; } }
+        .tuto-btn i { color: var(--orange); }
+        .tuto-modal { max-width: 460px; text-align: center; padding: 1.4rem 1.2rem 1.2rem; }
+        .tuto-modal h2 { padding: 0 2.6rem; }
+        .tuto-modal p { color: var(--muted); font-size: .9rem; margin: 0 0 .9rem; }
+        .tuto-video {
+            display: block;
+            height: min(68vh, 760px);
+            height: min(68dvh, 760px);
+            aspect-ratio: 500 / 1080;
+            width: auto;
+            max-width: 100%;
+            margin: 0 auto;
+            border-radius: 14px;
+            background: #000;
+            object-fit: contain;
+        }
         .install-modal { max-width: 440px; text-align: center; }
         .install-app-icon { width: 76px; height: 76px; margin: 0 auto 1rem; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: 0 0 40px rgba(31,123,255,.45); }
         .install-app-icon img { width: 100%; height: 100%; object-fit: contain; }
@@ -2011,6 +2050,7 @@
     <div id="auth-page" class="page active">
         <div class="auth-screen">
             <section class="auth-side">
+                <button type="button" class="tuto-fab" data-open-tuto title="Voir le tuto vidéo"><i class="fas fa-circle-play"></i> Tuto</button>
                 <button type="button" class="update-check-btn update-fab" title="Mettre à jour l'application" aria-label="Mettre à jour l'application"><i class="fas fa-arrows-rotate"></i></button>
                 <div class="auth-panel auth-card-wrap hero-anim" style="--d:.5s">
                     <div class="auth-tabs" role="tablist">
@@ -2118,6 +2158,7 @@
                     </a>
                     <div class="header-actions">
                         <button type="button" class="btn btn-ghost btn-small install-btn" hidden title="Installer l'application RE-BOOST"><i class="fas fa-download"></i><span class="install-text">Installer l'app</span></button>
+                        <button type="button" class="btn btn-ghost btn-small tuto-btn" data-open-tuto title="Voir le tuto vidéo"><i class="fas fa-circle-play"></i> Tuto</button>
                         <button type="button" class="btn btn-ghost btn-small update-check-btn" title="Mettre à jour l'application"><i class="fas fa-arrows-rotate"></i><span class="btn-label">Mettre à jour</span></button>
                         <div class="user-chip">
                             <span class="avatar" id="offer-avatar">U</span>
@@ -2179,6 +2220,7 @@
                     </div>
                     <div class="user-info">
                         <button type="button" class="btn btn-ghost btn-small install-btn" hidden title="Installer l'application RE-BOOST"><i class="fas fa-download"></i><span class="install-text">Installer l'app</span></button>
+                        <button type="button" class="btn btn-ghost btn-small tuto-btn" data-open-tuto title="Voir le tuto vidéo"><i class="fas fa-circle-play"></i> Tuto</button>
                         <button type="button" class="btn btn-ghost btn-small update-check-btn" title="Mettre à jour l'application"><i class="fas fa-arrows-rotate"></i><span class="btn-label">Mettre à jour</span></button>
                         <div class="user-chip">
                             <span class="avatar" id="user-avatar">U</span>
@@ -2264,6 +2306,19 @@
                 </div>
             </div>
         </footer>
+    </div>
+
+    <!-- Tuto vidéo -->
+    <div id="tuto-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="tuto-title">
+        <div class="modal-content glass glow-border tuto-modal">
+            <span class="close" role="button" tabindex="0" aria-label="Fermer">&times;</span>
+            <h2 id="tuto-title">Tuto <span class="grad-text">RE-BOOST</span></h2>
+            <p>Créer votre compte, payer et utiliser RE-BOOST, pas à pas.</p>
+            <video id="tuto-video" class="tuto-video" controls playsinline preload="none" poster="tutoriel/tuto-reboost.jpg">
+                <source src="tutoriel/tuto-reboost.mp4" type="video/mp4">
+                Votre navigateur ne peut pas lire cette vidéo.
+            </video>
+        </div>
     </div>
 
     <!-- Installation sur iPhone / iPad (Safari n'a pas de bouton d'installation automatique) -->
@@ -2640,6 +2695,18 @@
             e.preventDefault();
             document.getElementById('legal-modal').classList.add('open');
         }));
+
+        // Tuto vidéo : s'ouvre en fenêtre, se met en pause à la fermeture
+        const tutoModal = document.getElementById('tuto-modal');
+        const tutoVideo = document.getElementById('tuto-video');
+        document.querySelectorAll('[data-open-tuto]').forEach(btn => btn.addEventListener('click', () => {
+            tutoModal.classList.add('open');
+            const playing = tutoVideo.play();
+            if (playing && playing.catch) playing.catch(() => {});
+        }));
+        new MutationObserver(() => {
+            if (!tutoModal.classList.contains('open')) tutoVideo.pause();
+        }).observe(tutoModal, { attributes: true, attributeFilter: ['class'] });
 
         // Afficher / masquer le mot de passe
         document.querySelectorAll('.pw-toggle').forEach(btn => {

@@ -44,10 +44,42 @@ service cloud.firestore {
         && (lic.expiresAt == null || lic.expiresAt > request.time);
     }
 
-    // Client avec un accès actif (via sa fiche members/{UID})
+    // Compte bloqué par l'administrateur (users/{UID}.blocked)
+    function isBlocked() {
+      let ref = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(ref) && get(ref).data.get('blocked', false) == true;
+    }
+
+    // Client avec un accès actif (via sa fiche members/{UID}) et non bloqué
     function isMember() {
       return hasAccount()
+        && !isBlocked()
         && ownsActiveLicense(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.licenseKey);
+    }
+
+    // Fiche client : nom, email et numéro WhatsApp (format international +243…)
+    function validProfile(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.email == request.auth.token.email
+        && (!('phone' in d) || (d.phone is string && d.phone.matches('[+][0-9]{8,15}')))
+        && d.updatedAt == request.time;
+    }
+
+    // Fiches clients : écrites par le client lui-même (sans pouvoir se débloquer),
+    // lues, bloquées ou supprimées par l'administrateur
+    match /users/{uid} {
+      allow read: if isAdmin() || (hasAccount() && request.auth.uid == uid);
+      allow create: if hasAccount()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'createdAt', 'updatedAt'])
+        && request.resource.data.createdAt == request.time
+        && validProfile(request.resource.data);
+      allow update: if hasAccount()
+        && request.auth.uid == uid
+        && resource.data.get('blocked', false) != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email', 'phone', 'updatedAt'])
+        && validProfile(request.resource.data);
+      allow write: if isAdmin();
     }
 
     // Fiche membre : relie le compte à sa licence (créée par le site du client)
@@ -55,6 +87,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (hasAccount() && request.auth.uid == uid);
       allow create, update: if hasAccount()
         && request.auth.uid == uid
+        && !isBlocked()
         && request.resource.data.keys().hasOnly(['licenseKey', 'updatedAt'])
         && request.resource.data.licenseKey is string
         && request.resource.data.updatedAt == request.time

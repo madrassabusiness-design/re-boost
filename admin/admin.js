@@ -2,7 +2,9 @@
 //  RE-BOOST Admin — application de gestion (séparée du site public)
 //  Connexion : Firebase Authentication (email + mot de passe)
 //  Droits     : document admins/{UID} dans Firestore
-//  Données    : licenses/{CLÉ} et orders/{ID} (paiements SasPay), en temps réel
+//  Données    : licenses/{CLÉ}, orders/{ID} (paiements SasPay) et users/{UID}
+//               (fiches clients), en temps réel
+//  Comptes    : liste complète et suppression via le serveur du site (api/admin-users.php)
 // =============================================================
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
@@ -28,13 +30,19 @@ const PLANS = {
     vip:      { name: 'VIP',      months: 12 }
 };
 
+// Serveur du site (LWS) : liste complète des comptes et suppression définitive
+const SITE_API = 'https://reboost-compte.assimmo.org/api';
+
 const $ = id => document.getElementById(id);
 const state = {
     licenses: [],
     orders: [],
+    users: [],          // fiches clients Firestore (users/{UID})
+    authUsers: null,    // tous les comptes (serveur), null = pas encore chargés
+    authStatus: 'idle', // idle | loading | ok | error
     view: 'overview',
     search: '',
-    filters: { licenses: 'all', orders: 'all' },
+    filters: { licenses: 'all', orders: 'all', clients: 'all' },
     unsubscribers: [],
     seenOrders: null
 };
@@ -209,12 +217,129 @@ function emailInfo(o) {
     return `<small style="color:var(--error)">Email non envoyé${o.emailError ? ' : ' + escapeHtml(o.emailError) : ''}</small>`;
 }
 
+// -------------------------------------------------------------
+//  Clients : comptes (serveur) + fiches (Firestore) + achats
+// -------------------------------------------------------------
+function waDigits(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    return digits.length >= 8 ? digits : '';
+}
+
+function buildClients() {
+    const map = new Map();
+    const get = uid => {
+        if (!map.has(uid)) map.set(uid, { uid, name: '', email: '', phone: '', createdAt: null, lastLoginAt: null, blocked: false, paid: false, google: false, profile: false });
+        return map.get(uid);
+    };
+    (state.authUsers || []).forEach(u => {
+        const c = get(u.uid);
+        c.name = u.name; c.email = u.email; c.phone = u.phone; c.google = u.google;
+        c.createdAt = u.createdAt ? new Date(u.createdAt) : null;
+        c.lastLoginAt = u.lastLoginAt ? new Date(u.lastLoginAt) : null;
+    });
+    state.users.forEach(({ id, data: p }) => {
+        const c = get(id);
+        c.profile = true;
+        c.name = p.name || c.name;
+        c.email = p.email || c.email;
+        c.phone = p.phone || c.phone;
+        c.blocked = p.blocked === true;
+        if (!c.createdAt) c.createdAt = toDate(p.createdAt);
+    });
+    state.licenses.forEach(({ data: l }) => {
+        if (!l.activatedUid) return;
+        const c = get(l.activatedUid);
+        if (licenseState(l) === 'active') c.paid = true;
+        c.name = c.name || l.userName || l.clientName || '';
+        c.email = c.email || l.activatedBy || l.clientEmail || '';
+    });
+    state.orders.forEach(({ data: o }) => {
+        if (!o.uid) return;
+        const c = get(o.uid);
+        c.phone = c.phone || o.customerPhone || '';
+        c.name = c.name || o.customerName || '';
+        c.email = c.email || o.customerEmail || '';
+        if (o.status === 'paid') c.paid = true;
+    });
+    const me = auth.currentUser?.uid; // le compte administrateur n'est pas un client
+    return [...map.values()].filter(c => c.uid !== me).sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+}
+
+function clientRows(list) {
+    return list.map(c => {
+        const name = c.name || (c.email ? c.email.split('@')[0] : 'Sans nom');
+        const digits = waDigits(c.phone);
+        const firstName = name.split(/\s+/)[0];
+        const waText = `Bonjour ${firstName}, c'est l'équipe RE-BOOST (Madrassa Business Technology). `;
+        const whatsapp = digits
+            ? `<a class="icon-btn wa" title="Écrire sur WhatsApp" href="https://wa.me/${digits}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>`
+            : `<button class="icon-btn" title="Pas de numéro WhatsApp" disabled><i class="fab fa-whatsapp"></i></button>`;
+        const status = c.blocked
+            ? '<span class="pill red">Bloqué</span>'
+            : (c.paid ? '<span class="pill green">A payé</span>' : '<span class="pill grey">N\'a pas payé</span>');
+        const block = c.blocked
+            ? `<button class="icon-btn ok" title="Débloquer" data-action="unblock" data-uid="${escapeHtml(c.uid)}"><i class="fas fa-lock-open"></i></button>`
+            : `<button class="icon-btn warn" title="Bloquer" data-action="block" data-uid="${escapeHtml(c.uid)}"><i class="fas fa-ban"></i></button>`;
+        return `<tr>
+            <td>${escapeHtml(name)}${c.email ? `<small>${escapeHtml(c.email)}${c.google ? ' · Google' : ''}</small>` : ''}</td>
+            <td class="mono">${c.phone ? escapeHtml(c.phone) : '<span class="muted">—</span>'}</td>
+            <td>${c.createdAt ? fmtDate(c.createdAt) : '—'}${c.lastLoginAt ? `<small>Vu le ${fmtDate(c.lastLoginAt)}</small>` : ''}</td>
+            <td>${status}</td>
+            <td><div class="actions">
+                ${whatsapp}
+                ${block}
+                <button class="icon-btn danger" title="Supprimer le compte" data-action="delete-client" data-uid="${escapeHtml(c.uid)}"><i class="fas fa-trash"></i></button>
+            </div></td>
+        </tr>`;
+    }).join('');
+}
+
+function clientsNote() {
+    if (state.authStatus === 'loading') return '<p class="clients-note"><i class="fas fa-spinner fa-spin"></i> Chargement de tous les comptes…</p>';
+    if (state.authStatus === 'error') return '<p class="clients-note warn"><i class="fas fa-triangle-exclamation"></i> Les comptes inscrits avant cette mise à jour n\'ont pas pu être chargés (serveur du site injoignable). <button class="link-btn" data-action="reload-clients">Réessayer</button></p>';
+    return '';
+}
+
+async function loadAuthUsers() {
+    if (state.authStatus === 'loading') return;
+    state.authStatus = 'loading';
+    render();
+    try {
+        const data = await siteApi({ action: 'list' });
+        state.authUsers = data.users || [];
+        state.authStatus = 'ok';
+    } catch (err) {
+        console.warn('[RE-BOOST Admin] Comptes :', err.message);
+        state.authStatus = 'error';
+    }
+    render();
+}
+
+async function siteApi(body) {
+    const idToken = await auth.currentUser.getIdToken();
+    let res;
+    try {
+        res = await fetch(`${SITE_API}/admin-users.php`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...body, idToken })
+        });
+    } catch (e) {
+        throw new Error('Serveur du site injoignable (connexion internet ou antivirus).');
+    }
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* réponse vide */ }
+    if (!res.ok) throw new Error(data.error || `Erreur du serveur (${res.status}).`);
+    return data;
+}
+
 function table(head, rows, cols, emptyText) {
     return `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead>
         <tbody>${rows || emptyRow(cols, emptyText)}</tbody></table>`;
 }
 
 function renderStats() {
+    $('nav-clients').textContent = buildClients().length || '';
     const active = state.licenses.filter(l => licenseState(l.data) === 'active').length;
     const paid = state.orders.filter(o => o.data.status === 'paid');
     const pending = state.orders.filter(o => o.data.status === 'pending').length;
@@ -252,6 +377,16 @@ function render() {
         $('licenses-table').innerHTML = table(['Clé', 'Client', 'Formule', 'Statut', 'Créée le', 'Expire le', ''], licenseRows(list), 7, 'Aucune licence ne correspond.');
     }
 
+    if (state.view === 'clients') {
+        const f = state.filters.clients;
+        const list = buildClients().filter(c =>
+            (f === 'all' || (f === 'blocked' ? c.blocked : !c.blocked && (f === 'paid' ? c.paid : !c.paid))) &&
+            matchesSearch([c.name, c.email, c.phone])
+        );
+        $('clients-note').innerHTML = clientsNote();
+        $('clients-table').innerHTML = table(['Client', 'WhatsApp', 'Inscrit le', 'Statut', ''], clientRows(list), 5, 'Aucun client ne correspond.');
+    }
+
     if (state.view === 'orders') {
         const f = state.filters.orders;
         const groups = { failed: ['failed', 'expired', 'cancelled'] };
@@ -266,15 +401,16 @@ function render() {
 // -------------------------------------------------------------
 //  Navigation
 // -------------------------------------------------------------
-const TITLES = { overview: "Vue d'ensemble", orders: 'Paiements', licenses: 'Licences', new: 'Nouvelle licence', training: 'Formations', pricing: 'Prix' };
+const TITLES = { overview: "Vue d'ensemble", clients: 'Clients', orders: 'Paiements', licenses: 'Licences', new: 'Nouvelle licence', training: 'Formations', pricing: 'Prix' };
 
 function showView(view) {
     state.view = view;
     document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== `view-${view}`; });
     $('view-title').textContent = TITLES[view];
-    $('search-box').style.visibility = (view === 'licenses' || view === 'orders') ? 'visible' : 'hidden';
+    $('search-box').style.visibility = (view === 'licenses' || view === 'orders' || view === 'clients') ? 'visible' : 'hidden';
     if (view === 'training') loadTrainingLinks();
+    if (view === 'clients' && state.authStatus !== 'ok') loadAuthUsers();
     if (view === 'pricing') loadPricing();
     render();
 }
@@ -417,6 +553,10 @@ document.querySelector('.content').addEventListener('click', async e => {
     if (!btn) return;
     const key = btn.dataset.key;
 
+    if (['block', 'unblock', 'delete-client', 'reload-clients'].includes(btn.dataset.action)) {
+        return clientAction(btn);
+    }
+
     if (btn.dataset.action === 'copy') {
         navigator.clipboard.writeText(key).then(() => toast('Clé copiée.')).catch(() => toast('Copie impossible.', 'error'));
         return;
@@ -433,6 +573,50 @@ document.querySelector('.content').addEventListener('click', async e => {
         toast(authError(err), 'error');
     }
 });
+
+// Bloquer / débloquer / supprimer un client
+async function clientAction(btn) {
+    const action = btn.dataset.action;
+    if (action === 'reload-clients') return loadAuthUsers();
+
+    const c = buildClients().find(x => x.uid === btn.dataset.uid);
+    if (!c) return;
+    const who = c.name || c.email || 'ce client';
+
+    if (action === 'block' || action === 'unblock') {
+        const block = action === 'block';
+        if (block && !confirm(`Bloquer ${who} ?\nIl sera déconnecté et ne pourra plus accéder à son espace ni aux formations.`)) return;
+        btn.disabled = true;
+        try {
+            const data = block
+                ? { blocked: true, blockedAt: serverTimestamp(), blockedBy: auth.currentUser.email || '' }
+                : { blocked: false, unblockedAt: serverTimestamp() };
+            // Compte sans fiche (inscrit avant la mise à jour) : la fiche est créée
+            if (!c.profile) Object.assign(data, { name: c.name || '', email: c.email || '', createdAt: serverTimestamp() });
+            await setDoc(doc(db, 'users', c.uid), data, { merge: true });
+            toast(block ? `${who} est bloqué.` : `${who} est débloqué.`);
+        } catch (err) {
+            btn.disabled = false;
+            toast(authError(err), 'error');
+        }
+        return;
+    }
+
+    if (action === 'delete-client') {
+        const paidWarning = c.paid ? '\n\nAttention : ce client a payé, sa licence sera révoquée.' : '';
+        if (!confirm(`Supprimer définitivement le compte de ${who}${c.email ? ' (' + c.email + ')' : ''} ?${paidWarning}\n\nCette action est irréversible.`)) return;
+        btn.disabled = true;
+        try {
+            const res = await siteApi({ action: 'delete', uid: c.uid });
+            if (state.authUsers) state.authUsers = state.authUsers.filter(u => u.uid !== c.uid);
+            render();
+            toast(`Compte de ${who} supprimé${res.revokedLicenses ? ' (licence révoquée)' : ''}.`);
+        } catch (err) {
+            btn.disabled = false;
+            toast(err.message, 'error');
+        }
+    }
+}
 
 // -------------------------------------------------------------
 //  Nouvelle licence (manuelle)
@@ -521,6 +705,13 @@ function startListeners() {
         }, onError));
 
     state.unsubscribers.push(onSnapshot(
+        query(collection(db, 'users'), limit(2000)),
+        snap => {
+            state.users = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+            render();
+        }, onError));
+
+    state.unsubscribers.push(onSnapshot(
         query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(500)),
         snap => {
             // Notification quand un nouveau paiement est confirmé
@@ -543,6 +734,9 @@ function stopListeners() {
     state.unsubscribers = [];
     state.licenses = [];
     state.orders = [];
+    state.users = [];
+    state.authUsers = null;
+    state.authStatus = 'idle';
     state.seenOrders = null;
 }
 

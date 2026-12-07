@@ -155,6 +155,8 @@
         .nav button.active { color: #fff; background: linear-gradient(135deg, rgba(31,123,255,.3), rgba(42,212,255,.1)); box-shadow: inset 0 0 0 1px rgba(42,212,255,.28); }
         .nav button.active::before { content: ""; position: absolute; left: -1rem; top: 25%; bottom: 25%; width: 3px; border-radius: 0 3px 3px 0; background: var(--grad-brand); }
         .nav .count { margin-left: auto; padding: .1rem .5rem; font-size: .7rem; font-weight: 700; border-radius: 999px; color: #1a0b00; background: var(--grad-orange); }
+        .nav .count.soft { color: var(--text-2); background: rgba(131,148,182,.18); }
+        .nav .count:empty { display: none; }
         .sidebar-foot { margin-top: auto; padding: 1rem .5rem 0; border-top: 1px solid var(--border); }
         .who { font-size: .78rem; color: var(--muted); margin-bottom: .8rem; word-break: break-all; }
         .who strong { display: block; color: var(--text-2); font-weight: 600; }
@@ -227,6 +229,32 @@
         .icon-btn:hover { color: #fff; background: rgba(31,123,255,.2); }
         .icon-btn.danger:hover { background: rgba(255,93,122,.18); border-color: rgba(255,93,122,.5); }
         .icon-btn.ok:hover { background: rgba(62,230,168,.18); border-color: rgba(62,230,168,.5); }
+        .icon-btn.wa { color: #25d366; border-color: rgba(37,211,102,.45); text-decoration: none; font-size: 1.05rem; }
+        .icon-btn.wa:hover { color: #fff; background: #1fae55; border-color: #25d366; }
+        .icon-btn.warn:hover { color: #fff; background: rgba(255,176,32,.2); border-color: rgba(255,176,32,.55); }
+        .icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+        .icon-btn:disabled:hover { background: rgba(255,255,255,.03); color: var(--text-2); }
+        .muted { color: var(--muted); }
+        .clients-note { margin: 0 1.3rem .9rem; padding: .7rem .9rem; font-size: .82rem; color: var(--text-2); border-radius: 10px; background: rgba(31,123,255,.08); }
+        .clients-note.warn { color: var(--amber); background: rgba(255,176,32,.08); }
+        .clients-note i { margin-right: .4rem; }
+        /* Clients sur téléphone : une carte par client */
+        @media (max-width: 760px) {
+            #clients-table thead { display: none; }
+            #clients-table table, #clients-table tbody { display: block; width: 100%; }
+            #clients-table tr { display: grid; grid-template-columns: 1fr auto; gap: .45rem .8rem; padding: .95rem 1rem; border-top: 1px solid rgba(120,160,255,.07); }
+            #clients-table td { display: block; padding: 0; border: 0; }
+            #clients-table td:nth-child(1) { grid-column: 1 / -1; color: var(--text); font-weight: 600; }
+            #clients-table td:nth-child(2) { grid-column: 1; }
+            #clients-table td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; font-size: .8rem; }
+            #clients-table td:nth-child(4) { grid-column: 2; grid-row: 2; justify-self: end; }
+            #clients-table td:nth-child(5) { grid-column: 1 / -1; grid-row: 4; }
+            #clients-table td[colspan] { grid-column: 1 / -1; }
+            #clients-table .actions { justify-content: flex-start; gap: .5rem; }
+            #clients-table .icon-btn { width: 40px; height: 40px; }
+            .clients-note { margin: .8rem 1rem; }
+        }
+        .link-btn { border: 0; background: none; color: var(--cyan); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; }
         .empty { padding: 2.4rem 1rem; text-align: center; color: var(--muted); font-size: .9rem; }
         .empty i { display: block; font-size: 1.6rem; margin-bottom: .6rem; opacity: .5; }
 
@@ -310,6 +338,7 @@
         @media (max-width: 760px) {
             body { overflow: auto; }
             .app { grid-template-columns: 1fr; height: auto; }
+            .app > *, .main, .content, .panel { min-width: 0; }
             .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .8rem; }
             .brand { padding: 0; }
             .nav { grid-auto-flow: column; overflow-x: auto; }
@@ -365,6 +394,7 @@
             </div>
             <nav class="nav" aria-label="Navigation">
                 <button class="active" data-view="overview"><i class="fas fa-chart-pie"></i> Vue d'ensemble</button>
+                <button data-view="clients"><i class="fas fa-users"></i> Clients <span class="count soft" id="nav-clients"></span></button>
                 <button data-view="orders"><i class="fas fa-credit-card"></i> Paiements <span class="count" id="nav-pending" hidden></span></button>
                 <button data-view="licenses"><i class="fas fa-key"></i> Licences</button>
                 <button data-view="new"><i class="fas fa-wand-magic-sparkles"></i> Nouvelle licence</button>
@@ -385,7 +415,7 @@
                 <span class="live" id="live-badge">Temps réel</span>
                 <div class="search input" id="search-box">
                     <i class="fas fa-magnifying-glass"></i>
-                    <input type="search" id="search" placeholder="Rechercher (clé, nom, email…)">
+                    <input type="search" id="search" placeholder="Rechercher (nom, email, téléphone, clé…)">
                 </div>
             </header>
 
@@ -407,6 +437,23 @@
                             <div class="panel-head"><h2><i class="fas fa-key"></i> Dernières licences</h2><button class="btn btn-ghost btn-sm" data-goto="licenses">Tout voir</button></div>
                             <div class="table-wrap" id="recent-licenses"></div>
                         </div>
+                    </div>
+                </section>
+
+                <!-- Clients : tous les comptes, WhatsApp, blocage, suppression -->
+                <section class="view" id="view-clients" hidden>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h2><i class="fas fa-users"></i> Clients</h2>
+                            <div class="chips" data-filter-for="clients">
+                                <button class="chip active" data-filter="all">Tous</button>
+                                <button class="chip" data-filter="paid">Ont payé</button>
+                                <button class="chip" data-filter="unpaid">N'ont pas payé</button>
+                                <button class="chip" data-filter="blocked">Bloqués</button>
+                            </div>
+                        </div>
+                        <div id="clients-note"></div>
+                        <div class="table-wrap" id="clients-table"></div>
                     </div>
                 </section>
 

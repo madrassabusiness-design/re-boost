@@ -58,9 +58,8 @@ try {
         'return_url'     => site_url() . '/?commande=' . $orderId,
         'metadata'       => ['order_id' => $orderId, 'plan' => $planId],
     ];
-    if ($phone !== '') {
-        $body['customer_phone'] = $phone;
-    }
+    // Le numéro WhatsApp n'est pas transmis à SasPay : le client choisit
+    // lui-même le numéro Mobile Money qui paie sur la page SasPay.
     $session = saspay_request('POST', '/checkout-sessions/', $body);
 
     if (empty($session['id']) || empty($session['checkout_url'])) {

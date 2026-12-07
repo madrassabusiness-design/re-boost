@@ -126,7 +126,8 @@ function b64url(string $data): string
 
 function google_access_token(): string
 {
-    $cacheFile = storage_path('google-token.json');
+    // Fichier de cache renommé quand les droits demandés changent (ajout de la gestion des comptes)
+    $cacheFile = storage_path('google-token-v2.json');
     if (is_file($cacheFile)) {
         $cached = json_decode((string) file_get_contents($cacheFile), true);
         if (is_array($cached) && ($cached['expires_at'] ?? 0) > time() + 60) {
@@ -145,7 +146,8 @@ function google_access_token(): string
     $header = b64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
     $claims = b64url(json_encode([
         'iss'   => $sa['client_email'],
-        'scope' => 'https://www.googleapis.com/auth/datastore',
+        // Firestore + comptes Firebase Authentication (liste et suppression des clients)
+        'scope' => 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit',
         'aud'   => $tokenUrl,
         'iat'   => $now,
         'exp'   => $now + 3600,
@@ -265,6 +267,36 @@ function fs_update(string $path, array $data): void
     $url = fs_documents_url() . '/' . $path . '?' . $mask . '&currentDocument.exists=true';
     $res = http_request('PATCH', $url, fs_headers(), json_encode(['fields' => fs_fields($data)]));
     if ($res['status'] !== 200) throw fs_error($res);
+}
+
+// Supprimer un document (sans erreur s'il n'existe pas)
+function fs_delete(string $path): void
+{
+    $res = http_request('DELETE', fs_documents_url() . '/' . $path, fs_headers());
+    if ($res['status'] !== 200 && $res['status'] !== 404) throw fs_error($res);
+}
+
+// Documents d'une collection dont un champ vaut une valeur : [[id, données], …]
+function fs_where(string $collection, string $field, string $value, int $limit = 50): array
+{
+    $query = ['structuredQuery' => [
+        'from'  => [['collectionId' => $collection]],
+        'where' => ['fieldFilter' => [
+            'field' => ['fieldPath' => $field],
+            'op'    => 'EQUAL',
+            'value' => ['stringValue' => $value],
+        ]],
+        'limit' => $limit,
+    ]];
+    $res = http_request('POST', fs_documents_url() . ':runQuery', fs_headers(), json_encode($query));
+    if ($res['status'] !== 200) throw fs_error($res);
+    $docs = [];
+    foreach ($res['json'] ?? [] as $row) {
+        if (!empty($row['document']['name'])) {
+            $docs[] = [basename($row['document']['name']), fs_decode_fields($row['document']['fields'] ?? [])];
+        }
+    }
+    return $docs;
 }
 
 // Commandes en attente (pour le webhook)

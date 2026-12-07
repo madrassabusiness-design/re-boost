@@ -114,6 +114,20 @@ function isValidEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+// Numéro WhatsApp au format international (+243…). Les numéros congolais
+// saisis sans indicatif (081…, 81…) reçoivent automatiquement +243.
+function normalizePhone(raw) {
+    let p = String(raw || '').replace(/[\s.\-()\/]/g, '');
+    if (p.startsWith('00')) p = '+' + p.slice(2);
+    if (!p.startsWith('+')) {
+        if (/^0\d{9}$/.test(p)) p = '+243' + p.slice(1);
+        else if (/^\d{9}$/.test(p)) p = '+243' + p;
+        else if (/^243\d{9}$/.test(p)) p = '+' + p;
+        else p = '+' + p;
+    }
+    return /^\+\d{8,15}$/.test(p) ? p : null;
+}
+
 function readJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
 }
@@ -205,6 +219,47 @@ async function ensureMember(key, user) {
 }
 
 // -------------------------------------------------------------
+//  Fiche client users/{UID} : nom, email, numéro WhatsApp.
+//  Visible par l'administrateur (liste des clients) ; l'administrateur
+//  peut y marquer le compte comme bloqué.
+// -------------------------------------------------------------
+let profile = null;     // fiche du compte connecté
+let registering = false; // inscription en cours : la fiche est créée par le formulaire
+
+async function saveProfile(user, fields = {}) {
+    const ref = doc(db, 'users', user.uid);
+    const snap = await getDoc(ref);
+    const current = snap.exists() ? snap.data() : null;
+    const wanted = {
+        name: (fields.name || displayName(user)).slice(0, 100),
+        email: user.email
+    };
+    if (fields.phone) wanted.phone = fields.phone;
+
+    if (!current) {
+        await setDoc(ref, { ...wanted, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        return { ...wanted };
+    }
+    if (current.blocked) return current;
+    const changes = {};
+    if (fields.name && current.name !== wanted.name) changes.name = wanted.name;
+    if (!current.name) changes.name = wanted.name;
+    if (current.email !== wanted.email) changes.email = wanted.email;
+    if (wanted.phone && current.phone !== wanted.phone) changes.phone = wanted.phone;
+    if (Object.keys(changes).length) {
+        await updateDoc(ref, { ...changes, updatedAt: serverTimestamp() });
+    }
+    return { ...current, ...changes };
+}
+
+// Compte bloqué : déconnexion immédiate avec un message
+async function kickBlockedUser() {
+    removeKey(SESSION_KEY);
+    try { await signOut(auth); } catch (e) { /* ignoré */ }
+    showAlert('Votre compte a été bloqué. Contactez le support sur WhatsApp au +243 89 66 39 509.', 'error');
+}
+
+// -------------------------------------------------------------
 //  Aiguillage : connexion → offre ou tableau de bord
 // -------------------------------------------------------------
 let firstRouteDone = false;
@@ -214,6 +269,7 @@ async function route(user) {
     currentUser = user && !user.isAnonymous ? user : null;
 
     if (!currentUser) {
+        profile = null;
         // Ancienne session anonyme (avant les comptes) : on la ferme
         if (user && user.isAnonymous) { try { await signOut(auth); } catch (e) { /* ignoré */ } }
         removeKey(SESSION_KEY);
@@ -221,6 +277,17 @@ async function route(user) {
         showAuthPage();
     } else {
         fillUserUi(currentUser);
+
+        // Fiche client (création au premier passage) et contrôle du blocage
+        if (!registering && currentUser.email) {
+            try {
+                profile = await saveProfile(currentUser);
+                if (profile.blocked) return kickBlockedUser();
+            } catch (err) {
+                console.warn('[RE-BOOST] Fiche client :', err.message);
+            }
+        }
+
         const cached = readJson(SESSION_KEY);
         if (cached && cached.uid === currentUser.uid) { populateDashboard(cached); showDashboard(); }
 
@@ -287,25 +354,37 @@ $('register-form').addEventListener('submit', async function (e) {
     const btn = $('register-submit');
     const name = $('register-name').value.trim();
     const email = $('register-email').value.trim();
+    const phone = normalizePhone($('register-phone').value);
     const password = $('register-password').value;
     const confirmation = $('register-password2').value;
 
     if (name.length < 2) return showAlert('Indiquez votre nom complet.', 'error');
     if (!isValidEmail(email)) return showAlert('Saisissez une adresse email valide.', 'error');
+    if (!phone) {
+        $('register-phone').focus();
+        return showAlert('Saisissez un numéro WhatsApp valide, par exemple +243 81 234 5678.', 'error');
+    }
     if (password.length < 8) return showAlert('Le mot de passe doit contenir au moins 8 caractères.', 'error');
     if (password !== confirmation) return showAlert('Les deux mots de passe ne sont pas identiques.', 'error');
     if (!requireFirebase()) return;
 
     setLoading(btn, true);
+    registering = true;
     try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(cred.user, { displayName: name });
+        try {
+            profile = await saveProfile(cred.user, { name, phone });
+        } catch (err) {
+            console.warn('[RE-BOOST] Fiche client :', err.message); // redemandé avant le paiement
+        }
         fillUserUi(cred.user);
         this.reset();
         showAlert(`Bienvenue ${name.split(' ')[0]} ! Votre compte est créé.`, 'success');
     } catch (err) {
         showAlert(errorMessage(err), 'error');
     } finally {
+        registering = false;
         setLoading(btn, false);
     }
 });
@@ -506,8 +585,36 @@ async function loadPlans() {
     }
 }
 
+// Numéro WhatsApp manquant (compte Google ou ancien compte) : demandé une fois avant le paiement
+const phoneModal = $('phone-modal');
+let phoneThenBuy = null;
+
+$('phone-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const btn = $('phone-submit');
+    const phone = normalizePhone($('phone-input').value);
+    if (!phone) {
+        $('phone-input').focus();
+        return showAlert('Saisissez un numéro WhatsApp valide, par exemple +243 81 234 5678.', 'error');
+    }
+    if (!currentUser) return showAuthPage();
+    setLoading(btn, true);
+    try {
+        profile = await saveProfile(currentUser, { phone });
+        if (profile.blocked) return kickBlockedUser();
+        phoneModal.classList.remove('open');
+        const next = phoneThenBuy;
+        phoneThenBuy = null;
+        if (next) next.click();
+    } catch (err) {
+        showAlert(errorMessage(err), 'error');
+    } finally {
+        setLoading(btn, false);
+    }
+});
+
 // « Acheter la formation » : redirection directe vers la page de paiement SasPay
-// (nom et email repris du compte connecté)
+// (nom, email et numéro WhatsApp repris du compte connecté)
 document.querySelectorAll('.choose-plan').forEach(btn => btn.addEventListener('click', async () => {
     const user = currentUser;
     if (!user) return showAuthPage();
@@ -515,11 +622,19 @@ document.querySelectorAll('.choose-plan').forEach(btn => btn.addEventListener('c
     const email = (user.email || '').toLowerCase();
     if (!isValidEmail(email)) return showAlert('Votre compte n\'a pas d\'adresse email valide.', 'error');
 
+    if (!profile || !profile.phone) {
+        phoneThenBuy = btn;
+        $('phone-input').value = '';
+        phoneModal.classList.add('open');
+        setTimeout(() => $('phone-input').focus(), 300);
+        return;
+    }
+
     setLoading(btn, true);
     try {
         const result = await apiFetch('create-checkout.php', {
             method: 'POST',
-            body: JSON.stringify({ plan: btn.dataset.plan, name: displayName(user).slice(0, 100), email, uid: user.uid })
+            body: JSON.stringify({ plan: btn.dataset.plan, name: displayName(user).slice(0, 100), email, phone: profile.phone, uid: user.uid })
         });
         writeJson(PENDING_ORDER_KEY, { orderId: result.orderId, checkoutUrl: result.checkoutUrl, uid: user.uid, createdAt: Date.now() });
         window.location.href = result.checkoutUrl;

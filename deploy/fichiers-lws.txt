@@ -19,6 +19,7 @@ api/create-checkout.php
 api/order-status.php
 api/saspay-webhook.php
 api/document.php
+api/admin-users.php
 api/pdf.php
 api/invoice.php
 api/mailer.php
